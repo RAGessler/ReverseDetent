@@ -27,6 +27,12 @@ Good to know:
 - A bounce of under a second keeps reverse on. Anything longer stows it.
 - The game's own reverse control still works.
 
+## Multiplayer
+
+Client-side only. Only the player flying needs the mod; the server and other players do not. It sets the same throttle and reverse inputs as the game's own controls, so others should see your reversers open as normal.
+
+This is based on how the game's code works and has not been tested in multiplayer yet. Servers may have their own rules about mods.
+
 ## Settings
 
 In `BepInEx/config/ragessler.reversedetent.cfg`, created the first time the mod runs:
