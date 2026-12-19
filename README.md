@@ -31,7 +31,6 @@ Good to know:
 
 Client-side only. Only the player flying needs the mod; the server and other players do not. It sets the same throttle and reverse inputs as the game's own controls, so others should see your reversers open as normal.
 
-This is based on how the game's code works and has not been tested in multiplayer yet. Servers may have their own rules about mods.
 
 ## Settings
 
