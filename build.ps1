@@ -10,7 +10,7 @@ $here = $PSScriptRoot
 $out = Join-Path $here 'bin'
 New-Item -ItemType Directory -Force $out | Out-Null
 
-& $csc /nologo /out:"$out\LeverTests.exe" "$here\Lever.cs" "$here\LeverTests.cs"
+& $csc /nologo /out:"$out\LeverTests.exe" "$here\Lever.cs" "$here\Chimera.cs" "$here\LeverTests.cs"
 if ($LASTEXITCODE) { throw 'Test build failed' }
 & "$out\LeverTests.exe"
 if ($LASTEXITCODE) { throw 'Lever tests failed' }
@@ -19,7 +19,7 @@ $managed = "$Game\NuclearOption_Data\Managed"
 $refs = @("$Game\BepInEx\core\BepInEx.dll", "$Game\BepInEx\core\0Harmony.dll") + (
     'netstandard', 'Assembly-CSharp', 'Rewired_Core', 'Mirage', 'Unity.TextMeshPro', 'UnityEngine.UI',
     'UnityEngine', 'UnityEngine.CoreModule' | ForEach-Object { "$managed\$_.dll" })
-& $csc /nologo /target:library /optimize+ /nowarn:1684,1701,1702 /out:"$out\ReverseDetent.dll" ($refs | ForEach-Object { "/reference:$_" }) "$here\Lever.cs" "$here\Plugin.cs"
+& $csc /nologo /target:library /optimize+ /nowarn:1684,1701,1702 /out:"$out\ReverseDetent.dll" ($refs | ForEach-Object { "/reference:$_" }) "$here\Lever.cs" "$here\Chimera.cs" "$here\Plugin.cs"
 if ($LASTEXITCODE) { throw 'Mod build failed' }
 Write-Output "Built $out\ReverseDetent.dll"
 

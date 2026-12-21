@@ -34,6 +34,8 @@ static class LeverTests
         if (!ok) failures++;
     }
 
+    static bool Near(float a, float b) { return Math.Abs(a - b) < 0.0001f; }
+
     static Sim Landed(bool auto)
     {
         Sim s = new Sim { T = 0.4f };
@@ -102,6 +104,15 @@ static class LeverTests
         Check("axis: full reverse at the bottom", s.L.Reverse > 0.999f);
         s.Ground = false; s.Run(-1, 2);
         Check("axis: no reverse in flight", s.L.Reverse == 0f);
+
+        Check("chimera: not installed is fine", ChimeraReverser.Find(AppDomain.CurrentDomain.GetAssemblies()) == null);
+        Check("chimera: just enough throttle to open the reversers", Near(ChimeraReverser.Throttle(1f, 0f, false, 60f, 0.05f, 5f), 0.08f));
+        Check("chimera: low throttle until they are open", Near(ChimeraReverser.Throttle(1f, 0.5f, true, 60f, 0.05f, 5f), 0.08f));
+        Check("chimera: full throttle once open", ChimeraReverser.Throttle(1f, 1f, true, 60f, 0.05f, 5f) == 1f);
+        Check("chimera: stays open at tiny reverse settings", ChimeraReverser.Throttle(0.01f, 1f, true, 60f, 0.05f, 5f) > 0.05f);
+        Check("chimera: stays open below the arming speed", ChimeraReverser.Throttle(1f, 1f, true, 2f, 0.05f, 5f) == 1f);
+        Check("chimera: no throttle when too slow to open", ChimeraReverser.Throttle(1f, 0f, false, 2f, 0.05f, 5f) == 0f);
+        Check("chimera: throttle cut if they close", Near(ChimeraReverser.Throttle(1f, 0.95f, false, 60f, 0.05f, 5f), 0.08f));
 
         Console.WriteLine(failures == 0 ? "All passed" : failures + " FAILED");
         return failures;

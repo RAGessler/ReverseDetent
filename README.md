@@ -2,7 +2,7 @@
 
 Puts the C-75 Mercator's thrust reversers on the throttle in Nuclear Option. Below idle there is now a third range: forward, airbrake, reverse. Reverse can also engage by itself on touchdown.
 
-It works on any aircraft with jet thrust reversers. In the base game that is only the C-75; other aircraft are not affected.
+It works on any aircraft with jet thrust reversers. In the base game that is only the C-75. The [MC-260 Chimera](https://github.com/Aryx3D/Aryx-MC260-Chimera) mod is supported too, but not required. Other aircraft are not affected.
 
 ## Requirements
 
@@ -27,6 +27,16 @@ Good to know:
 - A bounce of under a second keeps reverse on. Anything longer stows it.
 - The game's own reverse control still works.
 
+## MC-260 Chimera
+
+If you have Aryx's MC-260 Chimera installed, the throttle works the same way on it. Its reversers differ in a few ways:
+
+- They open with the brake, so the wheel brakes are on while you are in reverse.
+- They only open on the ground with the gear down, and not if you are already nearly stopped. The engines stay at idle in that case.
+- The flaps are not touched.
+
+Written for Chimera 1.2.7.1. If a later version changes its reversers, support for it switches off and the C-75 keeps working.
+
 ## Multiplayer
 
 Client-side only. Only the player flying needs the mod; the server and other players do not. It sets the same throttle and reverse inputs as the game's own controls, so others should see your reversers open as normal.
@@ -42,7 +52,7 @@ In `BepInEx/config/ragessler.reversedetent.cfg`, created the first time the mod 
 | `ThrottleInput` | `Buttons` | Set to `Axis` for a physical throttle lever. The bottom of its travel becomes reverse |
 | `AutoReverseOnTouchdown` | `false` | Goes to full reverse after touchdown, once the throttle is at idle. `Buttons` only |
 | `AutoStowSpeedKmh` | `40` | Automatic reverse switches off below this speed |
-| `AllowInFlight` | `false` | Allows the throttle to enter reverse in the air |
+| `AllowInFlight` | `false` | Allows the throttle to enter reverse in the air. No effect on the Chimera |
 | `RampSeconds` | `1` | How long to hold throttle down to reach full reverse. `Buttons` only |
 | `AxisReverseZone` | `0.3` | Share of the lever's travel used for reverse. `Axis` only |
 

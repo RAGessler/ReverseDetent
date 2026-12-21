@@ -12,7 +12,7 @@ namespace ReverseDetent
 {
     public enum ThrottleInput { Buttons, Axis }
 
-    [BepInPlugin("ragessler.reversedetent", "Reverse Detent", "1.0.0")]
+    [BepInPlugin("ragessler.reversedetent", "Reverse Detent", "1.1.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -27,7 +27,7 @@ namespace ReverseDetent
         void Awake()
         {
             Log = Logger;
-            Enabled = Config.Bind("General", "Enabled", true, "Add a reverse range below idle on aircraft with jet thrust reversers (the C-75).");
+            Enabled = Config.Bind("General", "Enabled", true, "Add a reverse range below idle on aircraft with jet thrust reversers (the C-75, and the MC-260 Chimera mod).");
             Input = Config.Bind("General", "ThrottleInput", ThrottleInput.Buttons,
                 "Buttons: throttle is on keys or gamepad buttons. It stops at AIRBRAKE; release and hold 'throttle down' again for reverse.\n" +
                 "Axis: throttle is a physical lever or slider. The bottom of its travel becomes reverse.");
@@ -35,7 +35,7 @@ namespace ReverseDetent
                 "Buttons mode: after touchdown, go to full reverse by itself once the throttle is at idle.");
             AutoStowKmh = Config.Bind("General", "AutoStowSpeedKmh", 40f,
                 new ConfigDescription("Reverse engaged by AutoReverseOnTouchdown is cancelled below this speed.", new AcceptableValueRange<float>(0f, 200f)));
-            AllowInFlight = Config.Bind("General", "AllowInFlight", false, "Allow the throttle to enter reverse without wheels on the ground.");
+            AllowInFlight = Config.Bind("General", "AllowInFlight", false, "Allow the throttle to enter reverse without wheels on the ground. Not possible on the MC-260 Chimera.");
             RampSeconds = Config.Bind("General", "RampSeconds", 1f,
                 new ConfigDescription("Buttons mode: how long to hold 'throttle down' to go from idle to full reverse.", new AcceptableValueRange<float>(0.1f, 5f)));
             AxisZone = Config.Bind("General", "AxisReverseZone", 0.3f,
@@ -66,6 +66,11 @@ namespace ReverseDetent
         static Lever lever = new Lever();
         static bool wasReversing;
 
+        // Set only while flying an MC-260 Chimera, which then uses these instead of fans.
+        static readonly List<UnityEngine.Object> chimeraReversers = new List<UnityEngine.Object>();
+        static ChimeraReverser chimera;
+        static bool chimeraSearched;
+
         internal static bool IsReversing(ControlInputs i)
         {
             return wasReversing && i != null && i == inputs;
@@ -77,13 +82,18 @@ namespace ReverseDetent
             Pilot pilot = (Pilot)PilotField.GetValue(s);
             if (pilot == null || pilot.aircraft == null) return;
             if (s != state || pilot.aircraft != aircraft) Attach(s, pilot.aircraft);
-            if (fans.Count == 0) return;
+            bool isChimera = chimeraReversers.Count > 0;
+            if (fans.Count == 0 && !isChimera) return;
 
             ControlInputs ci = (ControlInputs)InputsField.GetValue(s);
             inputs = ci;
             if (!Plugin.Enabled.Value)
             {
-                if (wasReversing) { ci.customAxis1 = 1f; ci.throttle = 0f; }
+                if (wasReversing)
+                {
+                    if (!isChimera) ci.customAxis1 = 1f;
+                    ci.throttle = 0f;
+                }
                 wasReversing = false;
                 lever = new Lever();
                 return;
@@ -95,7 +105,7 @@ namespace ReverseDetent
             {
                 lever.AxisMode = Plugin.Input.Value == ThrottleInput.Axis;
                 lever.AutoOnTouchdown = Plugin.AutoOnTouchdown.Value;
-                lever.AllowInFlight = Plugin.AllowInFlight.Value;
+                lever.AllowInFlight = Plugin.AllowInFlight.Value && !isChimera;   // its reversers only open on the ground
                 lever.RampSeconds = Plugin.RampSeconds.Value;
                 lever.AxisZone = Plugin.AxisZone.Value;
                 lever.AutoStowSpeed = Plugin.AutoStowKmh.Value / 3.6f;
@@ -107,6 +117,14 @@ namespace ReverseDetent
 
             if (lever.HoldIdle) simulatedThrottle = PlayerSettings.throttleUseNegative ? -1f : 0f;
 
+            if (lever.Reverse > 0f && isChimera)
+            {
+                // Custom axis 1 is the flaps here, so leave it alone. HoldBrake does the rest.
+                ci.throttle = ChimeraThrottle();
+                wasReversing = true;
+                return;
+            }
+
             if (lever.Reverse > 0f)
             {
                 ci.customAxis1 = 0f;
@@ -116,10 +134,54 @@ namespace ReverseDetent
                 return;
             }
 
-            if (wasReversing) ci.customAxis1 = 1f;
+            if (wasReversing && !isChimera) ci.customAxis1 = 1f;
             wasReversing = false;
             if (lever.HoldIdle) ci.throttle = 0f;
             else if (lever.AxisMode) ci.throttle = lever.Forward;
+        }
+
+        /// <summary>Runs after the game has read the brake key. The Chimera's reversers open with the brake held.</summary>
+        internal static void HoldBrake(PilotPlayerState s)
+        {
+            if (wasReversing && s == state && chimeraReversers.Count > 0) inputs.brake = 1f;
+        }
+
+        /// <summary>Lets go of the brake if the mod has to switch itself off while in reverse.</summary>
+        internal static void Release() { wasReversing = false; }
+
+        static float ChimeraThrottle()
+        {
+            float most = 0f;
+            foreach (UnityEngine.Object r in chimeraReversers)
+                if (r != null)
+                    most = Mathf.Max(most, ChimeraReverser.Throttle(lever.Reverse, (float)chimera.Position.GetValue(r), (bool)chimera.Armed.GetValue(r),
+                        aircraft.speed, (float)chimera.MinThrottle.GetValue(r), (float)chimera.MinSpeed.GetValue(r)));
+            return most;
+        }
+
+        static void FindChimeraReversers(Aircraft a)
+        {
+            try
+            {
+                if (!chimeraSearched)
+                {
+                    chimeraSearched = true;
+                    chimera = ChimeraReverser.Find(AppDomain.CurrentDomain.GetAssemblies());
+                }
+                if (chimera == null) return;
+                foreach (UnityEngine.Object r in UnityEngine.Object.FindObjectsByType(chimera.Component, FindObjectsSortMode.None))
+                {
+                    Turbofan f = chimera.Fan.GetValue(r) as Turbofan;
+                    if (f != null && (Aircraft)FanAircraft.GetValue(f) == a) chimeraReversers.Add(r);
+                }
+            }
+            catch (Exception e)
+            {
+                // Most likely a Chimera update. Other aircraft must keep working.
+                chimera = null;
+                chimeraReversers.Clear();
+                Plugin.Log.LogWarning("MC-260 Chimera support is off, this version of it is not recognised: " + e.Message);
+            }
         }
 
         static void Attach(PilotPlayerState s, Aircraft a)
@@ -130,15 +192,17 @@ namespace ReverseDetent
             lever = new Lever();
             fans.Clear();
             gears.Clear();
+            chimeraReversers.Clear();
 
             // Parts can be detached from the aircraft's hierarchy, so match on the aircraft they point to.
+            FindChimeraReversers(a);
             foreach (Turbofan f in UnityEngine.Object.FindObjectsByType<Turbofan>(FindObjectsSortMode.None))
-                if ((Aircraft)FanAircraft.GetValue(f) == a && (float)FanEfficiency.GetValue(f) > 0f) fans.Add(f);
-            if (fans.Count == 0) return;
+                if (chimeraReversers.Count == 0 && (Aircraft)FanAircraft.GetValue(f) == a && (float)FanEfficiency.GetValue(f) > 0f) fans.Add(f);
+            if (fans.Count == 0 && chimeraReversers.Count == 0) return;
             foreach (LandingGear g in UnityEngine.Object.FindObjectsByType<LandingGear>(FindObjectsSortMode.None))
                 if ((Aircraft)GearAircraft.GetValue(g) == a) gears.Add(g);
 
-            Plugin.Log.LogInfo("Attached to " + a.definition.unitName + ": " + fans.Count + " reversers, " + gears.Count + " landing gear");
+            Plugin.Log.LogInfo("Attached to " + a.definition.unitName + ": " + (fans.Count + chimeraReversers.Count) + (chimeraReversers.Count > 0 ? " Chimera" : "") + " reversers, " + gears.Count + " landing gear");
         }
 
         static bool OnGround()
@@ -174,9 +238,16 @@ namespace ReverseDetent
             catch (Exception e)
             {
                 failed = true;  // leave the stock throttle working rather than fail every frame
+                Controller.Release();
                 Plugin.Log.LogError("Reverse Detent switched itself off: " + e);
             }
         }
+    }
+
+    [HarmonyPatch(typeof(PilotPlayerState), "PlayerControls")]
+    static class BrakePatch
+    {
+        static void Postfix(PilotPlayerState __instance) { Controller.HoldBrake(__instance); }
     }
 
     // Show "REV 60%" instead of a plain percentage, on both HUD styles.
