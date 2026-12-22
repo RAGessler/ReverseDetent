@@ -12,7 +12,7 @@ namespace ReverseDetent
 {
     public enum ThrottleInput { Buttons, Axis }
 
-    [BepInPlugin("ragessler.reversedetent", "Reverse Detent", "1.1.0")]
+    [BepInPlugin("ragessler.reversedetent", "Reverse Detent", "1.2.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -220,9 +220,18 @@ namespace ReverseDetent
             return most;
         }
 
-        internal static string Label(ControlInputs i)
+        /// <summary>
+        /// What the HUD throttle shows in reverse: the lever, not the engines, which wait at idle for the
+        /// reversers to open. Zero on a Chimera too slow to open them, as the lever does nothing then.
+        /// </summary>
+        internal static float Shown()
         {
-            return "REV " + Mathf.RoundToInt(i.throttle * 100f) + "%";
+            return chimeraReversers.Count > 0 && inputs.throttle <= 0f ? 0f : lever.Reverse;
+        }
+
+        internal static string Label()
+        {
+            return "REV " + Mathf.RoundToInt(Shown() * 100f) + "%";
         }
     }
 
@@ -250,13 +259,39 @@ namespace ReverseDetent
         static void Postfix(PilotPlayerState __instance) { Controller.HoldBrake(__instance); }
     }
 
+    // Both HUD throttle gauges read the engine throttle. Give them the lever while they draw, then put it back.
+    [HarmonyPatch]
+    static class GaugeLeverPatch
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(NuclearOption.PhysicalHUD.PhysicalThrottleGauge), "Refresh");
+            yield return AccessTools.DeclaredMethod(typeof(ThrottleGauge), "Refresh");
+        }
+
+        static void Prefix(ControlInputs ___inputs, out float? __state)
+        {
+            __state = null;
+            if (!Controller.IsReversing(___inputs)) return;
+            float shown = Controller.Shown();
+            __state = ___inputs.throttle;
+            ___inputs.throttle = shown;
+        }
+
+        // A finalizer runs even if the gauge throws, so the engines always get their own throttle back.
+        static void Finalizer(ControlInputs ___inputs, float? __state)
+        {
+            if (__state.HasValue) ___inputs.throttle = __state.Value;
+        }
+    }
+
     // Show "REV 60%" instead of a plain percentage, on both HUD styles.
     [HarmonyPatch(typeof(NuclearOption.PhysicalHUD.PhysicalThrottleGauge), "UpdateText")]
     static class PhysicalGaugePatch
     {
         static void Postfix(ControlInputs ___inputs, TextMeshPro ___throttleReading)
         {
-            if (Controller.IsReversing(___inputs) && ___inputs.throttle > 0.001f) ___throttleReading.text = Controller.Label(___inputs);
+            if (Controller.IsReversing(___inputs) && ___inputs.throttle > 0.001f) ___throttleReading.text = Controller.Label();
         }
     }
 
@@ -265,7 +300,7 @@ namespace ReverseDetent
     {
         static void Postfix(ControlInputs ___inputs, TextMeshProUGUI ___throttleReading)
         {
-            if (Controller.IsReversing(___inputs) && ___inputs.throttle > 0.001f) ___throttleReading.text = Controller.Label(___inputs);
+            if (Controller.IsReversing(___inputs) && ___inputs.throttle > 0.001f) ___throttleReading.text = Controller.Label();
         }
     }
 }

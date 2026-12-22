@@ -20,13 +20,13 @@ With the throttle on keys or gamepad buttons:
 
 1. Hold throttle down. It stops at `AIRBRAKE`, as usual.
 2. Release, then hold throttle down again to go into reverse. It stays where you let go, and the HUD shows `REV 60%`.
-3. Hold throttle up to come back to idle. Release and press again for forward thrust.
+3. Hold throttle up to come out of reverse and go straight to forward thrust.
 
 Good to know:
 
 - Reverse needs a wheel on the ground. If you make the second press during the flare and keep holding it, reverse starts at touchdown.
-- The engines stay at idle until the reversers are open.
-- A bounce of under a second keeps reverse on. Anything longer stows it.
+- The engines stay at idle until the reversers are open. The HUD throttle follows your lever, so it moves first.
+- Bouncing does not cancel reverse. If you leave the ground, it stays on until you throttle up.
 - The game's own reverse control still works.
 
 ## MC-260 Chimera

@@ -23,7 +23,6 @@ namespace ReverseDetent
 
         const float Pressed = 0.5f;
         const float IdleThrottle = 0.001f;
-        const float BounceGrace = 1f;       // a bounce shorter than this does not stow the reversers
         const float MinFlight = 2f;         // airborne at least this long before a touchdown counts
         const float AxisDetent = 0.05f;
 
@@ -46,12 +45,12 @@ namespace ReverseDetent
             else
             {
                 airTime += dt;
-                if (airTime > BounceGrace) autoPending = false;
             }
 
             bool inReverse = Reverse > 0f;
-            // Engaging needs the wheels down. Once engaged, a short bounce is ignored.
-            bool allowed = AllowInFlight || onGround || (inReverse && airTime <= BounceGrace);
+            // Engaging needs the wheels down. Once engaged, leaving the ground changes nothing:
+            // only the pilot throttling up cancels it (or AutoStowSpeed, for automatic reverse).
+            bool allowed = AllowInFlight || onGround || inReverse;
 
             if (AxisMode) TickAxis(throttle, allowed, dt);
             else TickKeys(raw, throttle, allowed, speed, dt);
@@ -65,7 +64,6 @@ namespace ReverseDetent
             bool down = raw < -Pressed;
             bool up = raw > Pressed;
             bool downPress = down && prevRaw >= -Pressed;
-            bool upPress = up && prevRaw <= Pressed;
             float step = dt / Math.Max(RampSeconds, 0.05f);
 
             if (Reverse > 0f)
@@ -73,7 +71,7 @@ namespace ReverseDetent
                 HoldIdle = true;
                 if (downPress || up) autoActive = false;
 
-                if (!allowed || (autoActive && speed < AutoStowSpeed)) { Stow(); return; }
+                if (autoActive && speed < AutoStowSpeed) { Stow(); return; }
 
                 if (up) Reverse -= 2f * step;               // come out quickly, for a go-around
                 else if (down || autoActive) Reverse += step;
@@ -83,9 +81,8 @@ namespace ReverseDetent
                 return;
             }
 
-            // Idle or forward. After leaving reverse the lever stops at idle until a new "up" press.
-            if (HoldIdle && (upPress || !up)) HoldIdle = false;
-            if (HoldIdle) return;
+            // Idle or forward. An "up" press that took the lever out of reverse carries on into forward thrust.
+            HoldIdle = false;
 
             bool idle = throttle <= IdleThrottle;
             if (!down) armed = false;

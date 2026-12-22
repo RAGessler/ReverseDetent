@@ -58,21 +58,33 @@ static class LeverTests
         Check("reverse stays where it was left", s.L.Reverse > 0.4f && s.L.Reverse < 0.6f);
         s.Run(-1, 2);
         Check("reaches full reverse", s.L.Reverse == 1f);
-        s.Run(1, 2);
-        Check("holding up stops at idle", s.L.Reverse == 0f && s.T == 0f && s.L.HoldIdle);
-        s.Run(0, 0.1f); s.Run(1, 0.5f);
-        Check("second up press gives forward thrust", s.T > 0.4f && s.L.Reverse == 0f);
+        s.Run(1, 0.4f);
+        Check("no forward thrust until out of reverse", s.L.Reverse > 0f && s.T == 0f);
+        s.Run(1, 0.6f);
+        Check("holding up goes from reverse straight to forward thrust", s.L.Reverse == 0f && s.T > 0.4f);
+        s.Run(-1, 3);
+        Check("holding down from forward still stops at airbrake", s.T == 0f && s.MaxReverse == 0f);
+        s.Run(0, 0.2f); s.Run(-1, 0.5f);
+        Check("a new press is still needed for reverse", s.L.Reverse > 0.4f);
+        s.Run(1, 0.27f); s.Run(0, 1);
+        Check("letting go of up at idle stays at idle", s.L.Reverse == 0f && s.T < 0.05f);
 
         s = new Sim(); s.Run(0, 5); s.Run(-1, 1);
         Check("second press in flight does not reverse", s.MaxReverse == 0f);
         s.Ground = true; s.Run(-1, 1.1f);
         Check("held second press engages at touchdown", s.L.Reverse == 1f);
         s.Ground = false; s.Run(0, 0.5f);
-        Check("short bounce keeps reverse", s.L.Reverse == 1f);
+        Check("bounce keeps reverse", s.L.Reverse == 1f);
         s.Run(0, 1);
-        Check("longer flight stows", s.L.Reverse == 0f);
+        Check("long bounce keeps reverse", s.L.Reverse == 1f);
+        s.Run(0, 10); s.Ground = true; s.Run(0, 1);
+        Check("still in reverse after coming back down", s.L.Reverse == 1f);
+        s.Ground = false; s.Run(1, 1);
+        Check("throttling up in the air goes to forward thrust", s.L.Reverse == 0f && s.T > 0.4f);
+        s.Run(-1, 1); s.Run(0, 0.1f); s.Run(-1, 1);
+        Check("cancelled in the air, it cannot come back on until landing", s.MaxReverse == 0f);
         s.Run(0, 0.1f); s.Run(1, 0.5f);
-        Check("throttle works after an airborne stow", s.T > 0.4f);
+        Check("throttle works after cancelling in the air", s.T > 0.4f);
 
         s = new Sim { Ground = true, Speed = 0f }; s.L.AutoOnTouchdown = true;
         s.Run(0, 10);
@@ -91,8 +103,17 @@ static class LeverTests
         Check("auto waits for idle", s.MaxReverse == 0f);
         s.Run(-1, 2);
         Check("auto engages when throttle is cut", s.L.Reverse == 1f);
-        s = Landed(true); s.Run(0, 2); s.Run(1, 1); s.Run(0, 0.1f); s.Run(1, 0.5f);
+        s = Landed(true); s.Run(0, 2); s.Run(1, 1);
         Check("go-around from auto reverse", s.L.Reverse == 0f && s.T > 0.4f);
+
+        s = Landed(true); s.Run(0, 2); s.Ground = false; s.Run(0, 5);
+        Check("auto: long bounce keeps reverse", s.L.Reverse == 1f);
+        s.Run(1, 1);
+        Check("auto: go-around from a bounce", s.L.Reverse == 0f && s.T > 0.4f);
+        s = new Sim { T = 0.4f }; s.L.AutoOnTouchdown = true; s.Run(0, 5); s.Ground = true; s.Run(0, 0.2f); s.Ground = false; s.Run(-1, 1.5f);
+        Check("auto: does not engage in the air during a bounce", s.MaxReverse == 0f);
+        s.Ground = true; s.Run(0, 2);
+        Check("auto: engages when the bounce ends", s.L.Reverse == 1f);
 
         s = new Sim { Ground = true }; s.L.AxisMode = true; s.Run(-1, 2);
         Check("axis: lever down at spawn does not reverse", s.MaxReverse == 0f);
@@ -102,8 +123,12 @@ static class LeverTests
         Check("axis: airbrake band", s.L.Forward == 0f && s.L.Reverse == 0f);
         s.T = 0f; s.Run(-1, 1);
         Check("axis: full reverse at the bottom", s.L.Reverse > 0.999f);
-        s.Ground = false; s.Run(-1, 2);
-        Check("axis: no reverse in flight", s.L.Reverse == 0f);
+        s.Ground = false; s.Run(-1, 5);
+        Check("axis: bounce keeps reverse", s.L.Reverse > 0.999f);
+        s.T = 0.28f; s.Run(0, 1);
+        Check("axis: raising the lever cancels reverse", s.L.Reverse == 0f);
+        s.T = 0f; s.Run(-1, 2);
+        Check("axis: no new reverse in flight", s.L.Reverse == 0f);
 
         Check("chimera: not installed is fine", ChimeraReverser.Find(AppDomain.CurrentDomain.GetAssemblies()) == null);
         Check("chimera: just enough throttle to open the reversers", Near(ChimeraReverser.Throttle(1f, 0f, false, 60f, 0.05f, 5f), 0.08f));
