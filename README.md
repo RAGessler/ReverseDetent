@@ -4,6 +4,8 @@ Puts the C-75 Mercator's thrust reversers on the throttle in Nuclear Option. Bel
 
 It works on any aircraft with jet thrust reversers. In the base game that is only the C-75. The [MC-260 Chimera](https://github.com/Aryx3D/Aryx-MC260-Chimera) mod is supported too, but not required. Other aircraft are not affected.
 
+![A C-75 landing: the throttle readout goes from AIRBRAKE to REV 100% at touchdown and the aircraft slows down](docs/demo.webp)
+
 ## Requirements
 
 - Nuclear Option with BepInEx 5
